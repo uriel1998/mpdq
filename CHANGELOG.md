@@ -3,6 +3,13 @@
 This file now summarizes newer history by release and keeps the older
 commit-by-commit notes for pre-`2.0` development.
 
+## 2.4.6 - 2026-12-11
+
+Based on follow-up track-selection fixes after `v2.4.5`.
+
+* Excluded hidden files and directories, including `.stversions`, from regular
+  track and station bumper selection before choosing a random file.
+
 ## 2.4.5 - 2026-08-16
 
 Based on follow-up queue-selection fixes after `v2.4.4`.

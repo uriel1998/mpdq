@@ -10,7 +10,7 @@
 ########################################################################
 # Definitions
 ########################################################################
-VERSION=2.4.5
+VERSION=2.4.6
 
 # This is an awful hack
 if [ "$UID" == "0" ];then
@@ -528,7 +528,7 @@ function selector_is_eligible() {
 
     resolve_selector_query_value "${SelectorField}" "${SelectorValue}"
     QueryTag=$(selector_query_tag "${SelectorField}")
-    EligibleSongStem=$(mpc --host "${host_arg}" --port "${MPD_PORT}" find "${QueryTag}" "${ResolvedSelectorValue}" | shuf -n1 )
+    EligibleSongStem=$(mpc --host "${host_arg}" --port "${MPD_PORT}" find "${QueryTag}" "${ResolvedSelectorValue}" | grep -Ev '(^|/)\.' | shuf -n1 )
     if [ "${EligibleSongStem}" == "" ];then
         loud "No tracks found for ${SelectorName}"
         return 1
@@ -734,7 +734,7 @@ function change_station {
             load_choose_genre
 			mpc --host "${host_arg}" --port "${MPD_PORT}" crop
 	        # if there is anything in genre "Bumper" then choose one randomly and add it.
-	        SongStem=$(mpc --host "${host_arg}" --port "${MPD_PORT}" find genre "Bumper" | shuf -n1 )
+	        SongStem=$(mpc --host "${host_arg}" --port "${MPD_PORT}" find genre "Bumper" | grep -Ev '(^|/)\.' | shuf -n1 )
 	        if [ "$SongStem" != "" ];then
 	            # We will also use $SongFile as a continuing check
 	            SongFile="$MPDBASE/$SongStem"
