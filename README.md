@@ -129,6 +129,99 @@ be shorter than `no_replay_rotate`.
 `songlength` is the maximum song length, in minutes, that `mpdq` will consider
 for queueing.
 
+`genres_exclude_album_check` is a list of genres where the `album_mins` and
+`artist_mins` checks will be *disabled*, for example, if you have a genre with
+only one or two artists or albums in it.
+
+If `remote=1`, `mpdq` will skip checking the local filesystem for the candidate
+track. This is useful when `mpd` is remote or sees the library through a
+different path than the machine running `mpdq`.
+
+### Using BPM selection
+
+BPM selection works within your station's genre, album, and artist selectors.
+Choose a fixed reference to keep a station near its intended tempo, or use
+last-track matching to favor smaller tempo changes between tracks. There is
+no separate BPM command-line switch; configure it in `mpdq.ini` or a station
+`.cfg` file, then run `mpdq` normally.
+
+#### Quick start: a fixed reference BPM
+
+To favor 120 BPM for all stations, add or update these entries in `mpdq.ini`:
+
+```ini
+bpm_reference=120
+bpm_spread=20
+bpm_range=0
+```
+
+Then run:
+
+```bash
+./mpdq
+```
+
+For a station-specific preference, keep the base `bpm_reference=0` and add
+these lines alongside the existing selectors in, for example,
+`config/DynTrance.cfg`:
+
+```ini
+Setting:BPM_REFERENCE=120
+Setting:BPM_SPREAD=20
+```
+
+Activate the edited station so its settings are copied into `default.cfg`:
+
+```bash
+./mpdq -c DynTrance
+```
+
+Continue running `./mpdq` as usual. Editing a named station after activating
+it requires activating it again. Settings affect newly queued tracks; tracks
+already in the queue keep their positions.
+
+Start with a spread of `20`. Try `10` for a stronger pull toward the reference,
+or `30` for more variety. These are preferences rather than permitted ranges:
+a spread of `20` does not exclude tracks more than 20 BPM from the target.
+
+#### Last-track matching and disabling BPM selection
+
+To follow the last queued track instead of a fixed target, use:
+
+```ini
+bpm_reference=0
+bpm_range=10
+```
+
+The station equivalents are `Setting:BPM_REFERENCE=0` and
+`Setting:BPM_RANGE=10`. This mode can drift over successive tracks, so use a
+fixed reference when you want a persistent tempo anchor.
+
+To disable both modes, set `bpm_reference=0` and `bpm_range=0`. Station settings
+override the base values, so remove or zero any corresponding station overrides
+and reactivate that station too. A positive reference takes precedence over
+`bpm_range`; the two modes do not apply together.
+
+#### BPM data and selection details
+
+Both modes use existing BPM values rather than estimating tempo from audio.
+To populate MPD's BPM stickers from file metadata, run the helper on a machine
+where the music files are accessible, with its `mpdq.ini` pointing to the
+correct music directory and MPD server:
+
+```bash
+./bpm_to_stickers.sh
+```
+
+You can limit processing to a directory relative to the MPD music directory:
+
+```bash
+./bpm_to_stickers.sh --dir "Rock/Industrial"
+```
+
+Once stored on MPD, those stickers can also be used by a remote `mpdq` instance.
+Files without BPM metadata remain without a known tempo.
+
 `bpm_range` enables BPM gating when set to a positive whole number, for example
 `bpm_range=10` for tracks within 10 BPM of the last queued track. It defaults to
 `0` (disabled). BPM is read from MPD's `bpm` stickers, which can be populated
@@ -164,14 +257,6 @@ because of its BPM, so a sparse tempo pool does not itself trigger emergency
 rotation or weaken repeat protection. Existing emergency rotation still applies
 if the selector pool is exhausted by other checks. Sampling keeps lookup work
 bounded; the reference is a preference, not a guarantee about every track.
-
-`genres_exclude_album_check` is a list of genres where the `album_mins` and
-`artist_mins` checks will be *disabled*, for example, if you have a genre with
-only one or two artists or albums in it.
-
-If `remote=1`, `mpdq` will skip checking the local filesystem for the candidate
-track. This is useful when `mpd` is remote or sees the library through a
-different path than the machine running `mpdq`.
 
 ### Instruction files
 
