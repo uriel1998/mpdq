@@ -309,22 +309,22 @@ function lookup_instruction_setting() {
 
 function load_instruction_settings() {
     lookup_instruction_setting "ROTATE_TIME"
-    if [ "${SettingValue}" != "" ];then
+    if [ "${SettingValue}" != "" ] && [ "${ROTATE_TIME_OVERRIDE}" == "" ];then
         ROTATE_TIME="${SettingValue}"
     fi
 
     lookup_instruction_setting "NOREPLAY_ROTATE_TIME"
-    if [ "${SettingValue}" != "" ];then
+    if [ "${SettingValue}" != "" ] && [ "${NOREPLAY_ROTATE_TIME_OVERRIDE}" == "" ];then
         NOREPLAY_ROTATE_TIME="${SettingValue}"
     fi
 
     lookup_instruction_setting "ALBUM_MINS"
-    if [ "${SettingValue}" != "" ];then
+    if [ "${SettingValue}" != "" ] && [ "${ALBUM_MINS_OVERRIDE}" == "" ];then
         ALBUM_MINS="${SettingValue}"
     fi
 
     lookup_instruction_setting "ARTIST_MINS"
-    if [ "${SettingValue}" != "" ];then
+    if [ "${SettingValue}" != "" ] && [ "${ARTIST_MINS_OVERRIDE}" == "" ];then
         ARTIST_MINS="${SettingValue}"
     fi
 
@@ -1026,6 +1026,7 @@ option="$1"
                 missing_option_argument "${option}"
             fi
             ALBUM_MINS="${1}"
+            ALBUM_MINS_OVERRIDE=1
             shift
             ;;
         --artist-mins) shift
@@ -1033,6 +1034,7 @@ option="$1"
                 missing_option_argument "${option}"
             fi
             ARTIST_MINS="${1}"
+            ARTIST_MINS_OVERRIDE=1
             shift
             ;;
         --help|-h)
@@ -1054,6 +1056,7 @@ option="$1"
                 missing_option_argument "${option}"
             fi
             NOREPLAY_ROTATE_TIME="${1}"
+            NOREPLAY_ROTATE_TIME_OVERRIDE=1
             shift
             ;;
         --rotate) shift
@@ -1061,6 +1064,7 @@ option="$1"
                 missing_option_argument "${option}"
             fi
             ROTATE_TIME="${1}"
+            ROTATE_TIME_OVERRIDE=1
             shift
             ;;
         *)

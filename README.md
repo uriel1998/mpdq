@@ -198,6 +198,7 @@ Setting:ALBUM_MINS=20
 Setting:ARTIST_MINS=10
 ```
 
+Command-line overrides take priority over station settings.
 If present, those values override the corresponding base config values for that
 instruction file. `example_configs/example_mixed.cfg` shows a mixed instruction
 file using selector entries together with `Setting:` overrides.

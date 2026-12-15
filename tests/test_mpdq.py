@@ -7,6 +7,7 @@ import unittest
 
 SOURCE = (Path(__file__).resolve().parents[1] / "mpdq").read_text()
 FUNCTIONS = SOURCE[SOURCE.index("function loud()"):SOURCE.index("# Wherein we parse arguments")]
+ARGUMENTS = SOURCE[SOURCE.index("init_config\n\nfor option"):]
 
 SETUP = r'''
 set -e
@@ -176,6 +177,28 @@ read_variables
 [ "$MPD_HOST" == localhost ]
 [ "$MPD_PORT" == 6600 ]
 ''')
+
+    def test_command_line_settings_override_station_settings(self):
+        self.run_bash(r'''
+ConfigDir="$TEST_DIR/config"
+CacheDir="$TEST_DIR/cache"
+printf 'Setting:ROTATE_TIME=8\nSetting:NOREPLAY_ROTATE_TIME=9\nSetting:ALBUM_MINS=30\nSetting:ARTIST_MINS=40\n' > "$InstructionFile"
+load_instruction_settings
+[ "$ROTATE_TIME" == 8 ]
+[ "$NOREPLAY_ROTATE_TIME" == 9 ]
+[ "$ALBUM_MINS" == 30 ]
+[ "$ARTIST_MINS" == 40 ]
+read_variables() { :; }
+load_choose_genre() { :; }
+mpc() { echo 'volume: 100% repeat: off random: off consume: on'; }
+main() {
+    [ "$ROTATE_TIME" == 2 ]
+    [ "$NOREPLAY_ROTATE_TIME" == 3 ]
+    [ "$ALBUM_MINS" == 90 ]
+    [ "$ARTIST_MINS" == 91 ]
+}
+set -- --rotate 2 --noreplay 3 --album-mins 90 --artist-mins 91
+''' + ARGUMENTS)
 
 
 if __name__ == "__main__":
