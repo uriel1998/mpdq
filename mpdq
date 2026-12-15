@@ -393,6 +393,7 @@ function selector_weight_from_name() {
 }
 
 function selector_has_explicit_zero_weight() {
+    local SelectorField SelectorValue SelectorName
     selector_name="${1}"
     parse_selector_key "${selector_name}"
     if [ "${SelectorField}" == "Genre" ];then
