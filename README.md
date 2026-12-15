@@ -69,6 +69,7 @@ linux-like distros:
 Optional:
 
 * [fzf](https://github.com/junegunn/fzf) for interactive station selection
+* `ffprobe`, `exiftool`, or `eyeD3` for reading BPM metadata when a sticker is missing
 
 `mpdq` now gets song length, album, and artist information directly from `mpd`
 through `mpc`, so `ffmpeg`, `exiftool`, and `mp3info` are no longer required.

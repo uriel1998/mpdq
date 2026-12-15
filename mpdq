@@ -228,18 +228,18 @@ function read_variables() {
     if [[ `echo "$config" | ${grep_bin} -c -e "^bpm_range="` -gt 0 ]];then BPM_RANGE=$(echo "$config" | ${grep_bin} -e "^bpm_range=" | cut -d = -f 2- );else BPM_RANGE="0";fi
     if [[ `echo "$config" | ${grep_bin} -c -e "^remote="` -gt 0 ]];then REMOTE=$(echo "$config" | ${grep_bin} -e "^remote=" | cut -d = -f 2- );else REMOTE="0";fi
 
-    # Determining where/how to assess song length
+    # Determining where/how to assess BPM metadata
     if [[ `echo "$config" | ${grep_bin} -c -e "^musicinfo="` -gt 0 ]];then
         MUSICINFO=$(echo "$config" | ${grep_bin} -e "^musicinfo=" | cut -d = -f 2- )
     else
-        if [ -f $(which ffprobe) ];then
+        if command -v ffprobe >/dev/null 2>&1;then
             MUSICINFO=ffprobe
         else
-            if [ -f $(which exiftool) ];then
+            if command -v exiftool >/dev/null 2>&1;then
                 MUSICINFO=exiftool
             else
-                if [ -f $(which mp3info) ];then
-                    MUSICINFO=mp3info
+                if command -v eyeD3 >/dev/null 2>&1;then
+                    MUSICINFO=eyeD3
                 else
                     MUSICINFO=""
                 fi
@@ -806,7 +806,7 @@ function change_station {
 			done
         exit 0
 	else
-		if [ -f $(which fzf) ];then
+		if command -v fzf >/dev/null 2>&1;then
 selected="$(
     find "${ConfigDir}" -type f -name '*.cfg' -printf '%p\t%f\n' |
         grep -Ev 'default\.cfg|sync|example' |

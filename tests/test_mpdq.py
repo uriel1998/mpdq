@@ -200,6 +200,45 @@ main() {
 set -- --rotate 2 --noreplay 3 --album-mins 90 --artist-mins 91
 ''' + ARGUMENTS)
 
+    def test_metadata_tool_detection(self):
+        self.run_bash(r'''
+XDG_CONFIG_HOME="$TEST_DIR/xdg"
+: > "$ConfigFile"
+command() {
+    if [ "$1" == -v ];then
+        case " $AvailableTools " in
+            *" $2 "*) echo "/fake/$2" ;;
+            *) return 1 ;;
+        esac
+    else
+        builtin command "$@"
+    fi
+}
+AvailableTools='ffprobe exiftool eyeD3'
+read_variables
+[ "$MUSICINFO" == ffprobe ]
+AvailableTools='exiftool eyeD3'
+read_variables
+[ "$MUSICINFO" == exiftool ]
+AvailableTools=eyeD3
+read_variables
+[ "$MUSICINFO" == eyeD3 ]
+AvailableTools=mp3info
+read_variables
+[ "$MUSICINFO" == '' ]
+AvailableTools=''
+read_variables
+[ "$MUSICINFO" == '' ]
+printf 'musicinfo=exiftool\n' > "$ConfigFile"
+AvailableTools=ffprobe
+read_variables
+[ "$MUSICINFO" == exiftool ]
+ConfigDir="$TEST_DIR/config"
+LOUD=1
+output=$(change_station missing)
+[ "$output" == '[ERROR] missing not found!' ]
+''')
+
 
 if __name__ == "__main__":
     unittest.main()
