@@ -62,7 +62,7 @@ linux-like distros:
 * [wc](https://www.computerhope.com/unix/uwc.htm)
 * `awk`
 * `sed`
-* `ps`
+* `flock` (from util-linux)
 * `tail`
 * `mktemp`
 

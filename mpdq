@@ -92,6 +92,7 @@ NUMGENRES=""
 NUMSELECTORS=0
 # noisy feedback or not?
 LOUD=0
+InstanceLocked=0
 # if we have exhausted all available options, shorten logrotate time temporarily
 EMERGENCY_ROTATE=0
 # If we are doing local file checks (e.g. to use on a remote machine!)
@@ -119,17 +120,19 @@ function loud() {
 }
 
 function already_running {
-    if [ -f "${StateDir}"/mpdq.pid ];then
-        checkpid=$(head -n 1 "${StateDir}"/mpdq.pid)
-        bob=$(ps aux | grep -e " ${checkpid} "| grep -c "mpdq")
-        if [ "${bob}" -gt 0 ];then
-            loud "mpdq is already running with PID ${checkpid}." >&2
-            exit 97
-        else
-            loud "stale mpdq.pid file found, deleting"
-            rm -rf "${StateDir}"/mpdq.pid
-        fi
+    if [ "${InstanceLocked}" == "1" ];then
+        return
     fi
+    exec {InstanceLock}>"${StateDir}/mpdq.lock" || exit 1
+    if ! flock -n "${InstanceLock}";then
+        loud "mpdq is already running." >&2
+        exit 97
+    fi
+    InstanceLocked=1
+    echo "$$" > "${StateDir}/mpdq.pid"
+    trap 'rm -f "${StateDir}/mpdq.pid"' EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
 }
 
 function show_help {
@@ -762,21 +765,10 @@ function set_config_file {
     fi
 }
 
-function killing(){
-    # This is probably overkill at this point, as we are avoiding subprocesses.
-    while read VPID; do
-        if [ $VPID != "$$" ];then
-            kill -9 "$VPID" &> /dev/null
-        fi
-    done < /tmp/mpdq.pid
-    rm /tmp/mpdq.pid
-
-    exit
-}
-
 function change_station {
 	newstation="${1}"
 	if [ -f "${ConfigDir}/${newstation}.cfg" ]; then
+            already_running
 			loud "[info] Wiping songlogs"
 			echo "" > "${ConfigLogFile}"
 			echo "" > "${ConfigLogFile2}"
@@ -933,11 +925,6 @@ function main {
 
 
 
-    # Messy, but closes all subprocesses out
-    if [ ! -f /tmp/mpdq.pid ];then
-        killing
-    fi
-
 	    set_host_arg
     init_queue_time_offset
 
@@ -1089,9 +1076,8 @@ if [ "$random" != "off" ] || [ "$repeat" != "off" ] || [ "$consume" != "on" ];th
     exit 97
 fi
 
-# Normal operation, so check for already running, then write our PID
+# Normal operation, so acquire the instance lock and write our PID
 already_running
-echo "$$" >> /tmp/mpdq.pid
 
 # rotation now included in loop.
 
@@ -1110,5 +1096,3 @@ load_choose_genre
 
 
 main
-
-rm -rf /tmp/mpdq.pid

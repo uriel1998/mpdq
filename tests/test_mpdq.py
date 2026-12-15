@@ -107,6 +107,46 @@ printf '%s@@@/music/other.mp3@Genre:Rock@%s@#Other Album\n' "$now" "$CandidateAr
 if selector_is_eligible Genre:Rock;then exit 1;fi
 ''')
 
+    def test_instance_lock_and_pid_cleanup(self):
+        with tempfile.TemporaryDirectory(prefix="mpdq-lock-test-") as directory:
+            env = {**os.environ, "TEST_DIR": directory}
+            script = FUNCTIONS + SETUP + '''
+already_running
+already_running
+echo locked
+read -r finish
+'''
+            with subprocess.Popen(
+                ["bash", "-c", script], env=env, stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            ) as process:
+                try:
+                    self.assertEqual(process.stdout.readline().strip(), "locked")
+                    pidfile = Path(directory) / "state/mpdq.pid"
+                    self.assertEqual(pidfile.read_text().strip(), str(process.pid))
+                    acquire = FUNCTIONS + '''
+LOUD=0
+StateDir="$TEST_DIR/state"
+already_running
+'''
+                    other = subprocess.run(
+                        ["bash", "-c", acquire], env=env,
+                        capture_output=True, text=True, timeout=10,
+                    )
+                    self.assertEqual(other.returncode, 97, other.stderr)
+                    self.assertTrue(pidfile.exists())
+                finally:
+                    process.terminate()
+                    process.communicate(timeout=10)
+            self.assertFalse(pidfile.exists())
+            pidfile.write_text("999999999\n")
+            other = subprocess.run(
+                ["bash", "-c", acquire], env=env,
+                capture_output=True, text=True, timeout=10,
+            )
+            self.assertEqual(other.returncode, 0, other.stderr)
+            self.assertFalse(pidfile.exists())
+
 
 if __name__ == "__main__":
     unittest.main()
