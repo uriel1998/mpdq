@@ -195,6 +195,7 @@ function init_config() {
 }
 
 function read_variables() {
+    config=""
     if [ -f "$ConfigFile" ];then
         config=$(cat "$ConfigFile")
     else
@@ -202,12 +203,21 @@ function read_variables() {
     fi
     # If there's no config file or a line is malformed or missing, sub in the default value
 
-    MPDBASE="$(echo "$config" | ${grep_bin} -e "^musicdir=" | cut -d = -f 2- ||
-        cat "$XDG_CONFIG_HOME/mpd/mpd.conf" | ${grep_bin} "^music" | cut -d'"' -f2 ||
-        echo $HOME/Music)"
-    MPD_HOST="$(echo "$config" | ${grep_bin} -e "^mpdserver=" | cut -d = -f 2- || echo localhost)"
+    MPDBASE=$(echo "$config" | ${grep_bin} -e "^musicdir=" | cut -d = -f 2-)
+    if [ "${MPDBASE}" == "" ];then
+        MPDConfigFile="${XDG_CONFIG_HOME:-$HOME/.config}/mpd/mpd.conf"
+        if [ -f "${MPDConfigFile}" ];then
+            MPDBASE=$(${grep_bin} -e '^[[:space:]]*music_directory[[:space:]]' "${MPDConfigFile}" | cut -d '"' -f 2)
+        fi
+        if [ "${MPDBASE}" == "" ];then
+            MPDBASE="$HOME/Music"
+        fi
+    fi
+    MPD_HOST=$(echo "$config" | ${grep_bin} -e "^mpdserver=" | cut -d = -f 2-)
+    if [ "${MPD_HOST}" == "" ];then MPD_HOST=localhost;fi
     MPD_PASS=$(echo "$config" | ${grep_bin} -e "^mpdpass=" | cut -d = -f 2-)
-    MPD_PORT=$(echo "$config" | ${grep_bin} -e "^mpdport=" | cut -d = -f 2- || echo 6600)
+    MPD_PORT=$(echo "$config" | ${grep_bin} -e "^mpdport=" | cut -d = -f 2-)
+    if [ "${MPD_PORT}" == "" ];then MPD_PORT=6600;fi
 
     if [[ `echo "$config" | ${grep_bin} -c -e "^queuesize="` -gt 0 ]];then PLAYLIST_TRIGGER=$(echo "$config" | ${grep_bin} -e "^queuesize=" | cut -d = -f 2- );else PLAYLIST_TRIGGER="10";fi
     if [[ `echo "$config" | ${grep_bin} -c -e "^rotate_time="` -gt 0 ]];then ROTATE_TIME=$(echo "$config" | ${grep_bin} -e "^rotate_time=" | cut -d = -f 2- );else ROTATE_TIME="8";fi

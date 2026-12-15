@@ -147,6 +147,36 @@ already_running
             self.assertEqual(other.returncode, 0, other.stderr)
             self.assertFalse(pidfile.exists())
 
+    def test_connection_defaults_and_explicit_settings(self):
+        self.run_bash(r'''
+XDG_CONFIG_HOME="$TEST_DIR/xdg"
+printf 'musicinfo=ffprobe\n' > "$ConfigFile"
+read_variables
+[ "$MPDBASE" == "$HOME/Music" ]
+[ "$MPD_HOST" == localhost ]
+[ "$MPD_PORT" == 6600 ]
+mkdir -p "$XDG_CONFIG_HOME/mpd"
+printf '  music_directory "/music with spaces"\n' > "$XDG_CONFIG_HOME/mpd/mpd.conf"
+read_variables
+[ "$MPDBASE" == '/music with spaces' ]
+printf 'musicdir=/explicit music\nmpdserver=remote\nmpdport=6601\nmpdpass=secret\nmusicinfo=ffprobe\n' > "$ConfigFile"
+read_variables
+[ "$MPDBASE" == '/explicit music' ]
+[ "$MPD_HOST" == remote ]
+[ "$MPD_PORT" == 6601 ]
+[ "$host_arg" == secret@remote ]
+printf 'musicdir=\nmpdserver=\nmpdport=\nmusicinfo=ffprobe\n' > "$ConfigFile"
+read_variables
+[ "$MPDBASE" == '/music with spaces' ]
+[ "$MPD_HOST" == localhost ]
+[ "$MPD_PORT" == 6600 ]
+rm "$ConfigFile"
+read_variables
+[ "$MPDBASE" == '/music with spaces' ]
+[ "$MPD_HOST" == localhost ]
+[ "$MPD_PORT" == 6600 ]
+''')
+
 
 if __name__ == "__main__":
     unittest.main()
