@@ -3,6 +3,16 @@
 This file now summarizes newer history by release and keeps the older
 commit-by-commit notes for pre-`2.0` development.
 
+## 2.4.8 - 2026-12-15
+
+* Added optional `bpm_reference` / `Setting:BPM_REFERENCE` to favor a fixed
+  tempo without excluding distant or unknown tempos. `bpm_spread` /
+  `Setting:BPM_SPREAD` controls the strength of the preference.
+* Reference mode uses a weighted sample within the chosen selector, retaining
+  genre/artist weights and existing replay checks. BPM preference cannot itself
+  cause emergency log rotation. Last-track gating remains available when the
+  reference is disabled.
+
 ## 2.4.7 - 2026-12-15
 
 Based on restored BPM matching and queue-selection fixes after `v2.4.6`.

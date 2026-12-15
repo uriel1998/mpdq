@@ -92,6 +92,8 @@ mpdport=6600
 mpdpass=
 songlength=15
 bpm_range=0
+bpm_reference=0
+bpm_spread=20
 queuesize=10
 # in hours
 rotate_time=8
@@ -137,6 +139,31 @@ values back to MPD's stickers. Tracks with missing or invalid BPM are allowed
 through; an empty queue has no BPM restriction.
 The range widens on unsuccessful selection retries and resets for each new
 track. A station instruction file can override it with `Setting:BPM_RANGE=10`.
+
+For a fixed tempo preference without a cutoff, set `bpm_reference` to a
+positive whole-number BPM. `bpm_spread` controls how gently that preference falls
+away; it defaults to `20`. Stations can override both:
+
+```ini
+Setting:BPM_REFERENCE=120
+Setting:BPM_SPREAD=20
+```
+
+With this example, a 120 BPM candidate gets twice the preference of a 100 or
+140 BPM candidate, and five times that of an 80 or 160 BPM candidate. The target
+stays fixed as tracks are queued. A larger spread gives more variety; a smaller
+spread gives a stronger pull toward the reference. `0` disables the reference.
+Reference and spread accept whole numbers up to 999; spread must be positive.
+
+Reference mode replaces the last-track `bpm_range` gate. For each selected
+selector, it samples up to eight random tracks, applies the usual exclusions,
+length and replay checks, then makes a weighted choice among the survivors.
+Preference follows `1 / (1 + (distance / spread)^2)`, with a small positive floor.
+Tracks with unknown BPM receive half the target's weight. No track is rejected
+because of its BPM, so a sparse tempo pool does not itself trigger emergency
+rotation or weaken repeat protection. Existing emergency rotation still applies
+if the selector pool is exhausted by other checks. Sampling keeps lookup work
+bounded; the reference is a preference, not a guarantee about every track.
 
 `genres_exclude_album_check` is a list of genres where the `album_mins` and
 `artist_mins` checks will be *disabled*, for example, if you have a genre with

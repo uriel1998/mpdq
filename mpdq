@@ -10,7 +10,7 @@
 ########################################################################
 # Definitions
 ########################################################################
-VERSION=2.4.7
+VERSION=2.4.8
 
 # This is an awful hack
 if [ "$UID" == "0" ];then
@@ -77,6 +77,9 @@ ARTIST_MINS=""
 # How long a song can be to be considered for the queue, in minutes
 SONGLENGTH=""
 # Acceptable BPM difference; 0 disables BPM matching
+# Optional fixed tempo preference; spread is the distance at half preference
+BPM_REFERENCE=0
+BPM_SPREAD=20
 BPM_RANGE=0
 CurrentSongBpm=""
 # What tool to use to get song length
@@ -228,6 +231,9 @@ function read_variables() {
     if [[ `echo "$config" | ${grep_bin} -c -e "^bpm_range="` -gt 0 ]];then BPM_RANGE=$(echo "$config" | ${grep_bin} -e "^bpm_range=" | cut -d = -f 2- );else BPM_RANGE="0";fi
     if [[ `echo "$config" | ${grep_bin} -c -e "^remote="` -gt 0 ]];then REMOTE=$(echo "$config" | ${grep_bin} -e "^remote=" | cut -d = -f 2- );else REMOTE="0";fi
 
+    BPM_REFERENCE=$(echo "$config" | awk -F '=' '$1 == "bpm_reference" {value=$2} END {print value == "" ? 0 : value}')
+    BPM_SPREAD=$(echo "$config" | awk -F '=' '$1 == "bpm_spread" {value=$2} END {print value == "" ? 20 : value}')
+
     # Determining where/how to assess BPM metadata
     if [[ `echo "$config" | ${grep_bin} -c -e "^musicinfo="` -gt 0 ]];then
         MUSICINFO=$(echo "$config" | ${grep_bin} -e "^musicinfo=" | cut -d = -f 2- )
@@ -331,6 +337,14 @@ function load_instruction_settings() {
     lookup_instruction_setting "BPM_RANGE"
     if [ "${SettingValue}" != "" ];then
         BPM_RANGE="${SettingValue}"
+    fi
+    lookup_instruction_setting "BPM_REFERENCE"
+    if [ "${SettingValue}" != "" ];then
+        BPM_REFERENCE="${SettingValue}"
+    fi
+    lookup_instruction_setting "BPM_SPREAD"
+    if [ "${SettingValue}" != "" ];then
+        BPM_SPREAD="${SettingValue}"
     fi
 }
 
@@ -583,13 +597,48 @@ function selector_is_eligible() {
 
     resolve_selector_query_value "${SelectorField}" "${SelectorValue}"
     QueryTag=$(selector_query_tag "${SelectorField}")
-    EligibleSongStem=$(mpc --host "${host_arg}" --port "${MPD_PORT}" find "${QueryTag}" "${ResolvedSelectorValue}" | grep -Ev '(^|/)\.' | shuf -n1 )
-    if [ "${EligibleSongStem}" == "" ];then
-        loud "No tracks found for ${SelectorName}"
-        return 1
-    fi
+    local sample_size=1 candidate total_weight=0 candidate_weight
+    local -a selected_song=()
+    if [ "${BPM_REFERENCE}" -gt 0 ];then sample_size=8;fi
+    while IFS= read -r candidate;do
+        EligibleSongStem="${candidate}"
+        if ! song_candidate_is_eligible;then continue;fi
+        if [ "${BPM_REFERENCE}" -eq 0 ];then return 0;fi
 
-    EligibleSongFile="$MPDBASE/$EligibleSongStem"
+        get_song_bpm "${EligibleSongStem}"
+        reference_bpm_weight
+        candidate_weight="${BpmWeight}"
+        total_weight=$(( total_weight + candidate_weight ))
+        # Weighted reservoir selection keeps every fitting candidate in contention.
+        if awk -v draw="${RANDOM}" -v total="${total_weight}" -v weight="${candidate_weight}" \
+            'BEGIN {exit !(draw / 32768 * total < weight)}';then
+            selected_song=("${EligibleSongStem}" "${EligibleSongFile}" "${EligibleAlbum}" "${EligibleArtist}" "${EligibleGenre}" "${EligibleLength}")
+        fi
+    done < <(mpc --host "${host_arg}" --port "${MPD_PORT}" find "${QueryTag}" "${ResolvedSelectorValue}" | grep -Ev '(^|/)\.' | shuf -n "${sample_size}")
+    if [ "${#selected_song[@]}" -eq 0 ];then return 1;fi
+    EligibleSongStem="${selected_song[0]}"
+    EligibleSongFile="${selected_song[1]}"
+    EligibleAlbum="${selected_song[2]}"
+    EligibleArtist="${selected_song[3]}"
+    EligibleGenre="${selected_song[4]}"
+    EligibleLength="${selected_song[5]}"
+    return 0
+}
+
+function reference_bpm_weight() {
+    # Unknown tempo gets half the target's weight; no tempo is excluded.
+    BpmWeight=$(awk -v bpm="${SongBpm}" -v target="${BPM_REFERENCE}" -v spread="${BPM_SPREAD}" '
+        BEGIN {
+            if (bpm == "") {print 5000; exit}
+            distance = (bpm - target) / spread
+            weight = int(10000 / (1 + distance * distance))
+            print weight < 1 ? 1 : weight
+        }
+    ')
+}
+
+function song_candidate_is_eligible() {
+    EligibleSongFile="${MPDBASE}/${EligibleSongStem}"
     SongInfo=$(mpc --format "%time%§%album%§%albumartist%§%genre%" --host "${host_arg}" --port "${MPD_PORT}" find filename "${EligibleSongStem}")
     SongDuration=$(echo "${SongInfo}" | awk -F '§' '{print $1 }')
     duration_to_seconds "${SongDuration}"
@@ -609,7 +658,7 @@ function selector_is_eligible() {
         return 1
     fi
 
-    if [ "${BPM_RANGE}" -gt 0 ] && [ "${CurrentSongBpm}" != "" ];then
+    if [ "${BPM_REFERENCE}" -eq 0 ] && [ "${BPM_RANGE}" -gt 0 ] && [ "${CurrentSongBpm}" != "" ];then
         get_song_bpm "${EligibleSongStem}"
         if [ "${SongBpm}" != "" ];then
             lowbpm=$(( CurrentSongBpm - BPM_RANGE ))
@@ -902,10 +951,22 @@ function need_next_song {
         loud "Invalid BPM range ${BPM_RANGE}; disabling BPM matching"
         BPM_RANGE=0
     fi
+    if [[ "${BPM_REFERENCE}" =~ ^[0-9]{1,3}$ ]];then
+        BPM_REFERENCE=$(( 10#${BPM_REFERENCE} ))
+    else
+        loud "Invalid BPM reference ${BPM_REFERENCE}; disabling reference preference"
+        BPM_REFERENCE=0
+    fi
+    if [[ "${BPM_SPREAD}" =~ ^[0-9]{1,3}$ ]] && [ "$(( 10#${BPM_SPREAD} ))" -gt 0 ];then
+        BPM_SPREAD=$(( 10#${BPM_SPREAD} ))
+    else
+        loud "Invalid BPM spread ${BPM_SPREAD}; using 20"
+        BPM_SPREAD=20
+    fi
     OriginalBPM_RANGE="${BPM_RANGE}"
     bpm_counter=0
     CurrentSongBpm=""
-    if [ "${BPM_RANGE}" -gt 0 ];then
+    if [ "${BPM_REFERENCE}" -eq 0 ] && [ "${BPM_RANGE}" -gt 0 ];then
         LastSongStem=$(mpc --host "${host_arg}" --port "${MPD_PORT}" --format "%file%" playlist | tail -n 1)
         if [ "${LastSongStem}" != "" ];then
             get_song_bpm "${LastSongStem}"
@@ -915,7 +976,7 @@ function need_next_song {
     #until it returns a valid match
     while [ -z "$SongFileToAdd" ];do
         choose_next_song
-        if [ "${OriginalBPM_RANGE}" -gt 0 ];then
+        if [ "${BPM_REFERENCE}" -eq 0 ] && [ "${OriginalBPM_RANGE}" -gt 0 ];then
             BPM_RANGE=$(( BPM_RANGE + bpm_counter ))
             bpm_counter=$(( bpm_counter + 1 ))
         fi

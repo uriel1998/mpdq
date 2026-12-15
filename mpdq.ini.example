@@ -6,6 +6,10 @@ mpdpass=hackme
 songlength=15
 # Maximum BPM difference from the last queued track; 0 disables matching
 bpm_range=0
+# Optional fixed BPM preference, replacing the last-track gate; 0 disables
+bpm_reference=0
+# BPM distance where preference falls to half the target weight
+bpm_spread=20
 queuesize=10
 # in hours
 rotate_time=1
