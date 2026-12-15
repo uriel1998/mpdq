@@ -3,6 +3,12 @@
 This file now summarizes newer history by release and keeps the older
 commit-by-commit notes for pre-`2.0` development.
 
+## Unreleased
+
+* Exempt generic album-artist labels `Various Artists`, `Soundtrack`, and
+  `Score` from the artist cooldown, matching names case-insensitively. Album
+  and track repeat protection and explicit station exclusions still apply.
+
 ## 2.4.8 - 2026-12-15
 
 * Added optional `bpm_reference` / `Setting:BPM_REFERENCE` to favor a fixed

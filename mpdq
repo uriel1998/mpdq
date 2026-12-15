@@ -637,6 +637,13 @@ function reference_bpm_weight() {
     ')
 }
 
+function is_generic_album_artist() {
+    case "${1,,}" in
+        "various artists"|soundtrack|score) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
 function song_candidate_is_eligible() {
     EligibleSongFile="${MPDBASE}/${EligibleSongStem}"
     SongInfo=$(mpc --format "%time%§%album%§%albumartist%§%genre%" --host "${host_arg}" --port "${MPD_PORT}" find filename "${EligibleSongStem}")
@@ -694,7 +701,7 @@ function song_candidate_is_eligible() {
         fi
         hightime=$(( "$currenttime"-"$difftime" ))
         hightime2=$(( "$currenttime"-"$difftime2" ))
-        if [[ `cat "$ConfigLogFile2" | awk -F '@@@' -v hightime="$hightime" '$1 > hightime' | grep -iF -e "@${EligibleArtist}@" | wc -l` -gt 0 ]];then echo "Artist found in log: ${EligibleArtist}"; return 1;fi
+        if ! is_generic_album_artist "${EligibleArtist}" && [[ `cat "$ConfigLogFile2" | awk -F '@@@' -v hightime="$hightime" '$1 > hightime' | grep -iF -e "@${EligibleArtist}@" | wc -l` -gt 0 ]];then echo "Artist found in log: ${EligibleArtist}"; return 1;fi
         if [[ `cat "$ConfigLogFile2" | awk -F '@@@' -v hightime="$hightime2" -v album="${EligibleAlbum}" '$1 > hightime && substr(tolower($2), length($2) - length(album) - 1) == "@#" tolower(album)' | wc -l` -gt 0 ]] ;then echo "Album found in log: ${EligibleAlbum}"; return 1;fi
     fi
 

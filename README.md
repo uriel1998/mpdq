@@ -126,6 +126,11 @@ song twice in a workday. This checks the *track filename* not the *title*.
 *in minutes* before a specific album or artist will be played again. These should
 be shorter than `no_replay_rotate`.
 
+Album-artist labels `Various Artists`, `Soundtrack`, and `Score` are exempt
+from the artist cooldown (case-insensitive), so unrelated compilations do not
+block each other. Album and track repeat protection, and explicit station
+exclusions, still apply.
+
 `songlength` is the maximum song length, in minutes, that `mpdq` will consider
 for queueing.
 

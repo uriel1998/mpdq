@@ -110,6 +110,33 @@ printf '%s@@@/music/other.mp3@Genre:Rock@%s@#Other Album\n' "$now" "$CandidateAr
 if selector_is_eligible Genre:Rock;then exit 1;fi
 ''')
 
+    def test_generic_album_artists_skip_only_artist_cooldown(self):
+        self.run_bash(r'''
+now=$(date +%s)
+ARTIST_MINS=30
+ALBUM_MINS=30
+for CandidateArtist in 'Various Artists' 'vArIoUs ArTiStS' Soundtrack SCORE;do
+    printf '%s@@@/music/other.mp3@Genre:Rock@%s@#Other Album\n' "$now" "$CandidateArtist" > "$ConfigLogFile2"
+    selector_is_eligible Genre:Rock
+    # Albums still have a cooldown, even with a generic album artist.
+    printf '%s@@@/music/other.mp3@Genre:Rock@%s@#Test Album\n' "$now" "$CandidateArtist" > "$ConfigLogFile2"
+    if selector_is_eligible Genre:Rock;then exit 1;fi
+    # The same track remains blocked regardless of its album.
+    printf '%s@@@/music/candidate.mp3@Genre:Rock@%s@#Other Album\n' "$now" "$CandidateArtist" > "$ConfigLogFile2"
+    if selector_is_eligible Genre:Rock;then exit 1;fi
+done
+# Match complete placeholder names; preserve cooldowns for ordinary artists.
+for CandidateArtist in 'Real Artist' 'Various Artists Ensemble' 'Score Keeper' 'Soundtrack Orchestra';do
+    printf '%s@@@/music/other.mp3@Genre:Rock@%s@#Other Album\n' "$now" "$CandidateArtist" > "$ConfigLogFile2"
+    if selector_is_eligible Genre:Rock;then exit 1;fi
+done
+# Explicit station exclusions remain authoritative.
+CandidateArtist='Various Artists'
+: > "$ConfigLogFile2"
+printf 'AlbumArtist:Various Artists=0\n' > "$InstructionFile"
+if selector_is_eligible Genre:Rock;then exit 1;fi
+''')
+
     def test_instance_lock_and_pid_cleanup(self):
         with tempfile.TemporaryDirectory(prefix="mpdq-lock-test-") as directory:
             env = {**os.environ, "TEST_DIR": directory}
