@@ -618,6 +618,8 @@ function selector_is_eligible() {
         return 1
     fi
 
+    if [[ `cat "$ConfigLogFile2" | awk -F '@@@' -v song="${EligibleSongFile}" 'index(tolower($2), tolower(song) "@") == 1' | wc -l` -gt 0 ]] ;then echo "Song found in log: ${EligibleSongFile}"; return 1;fi
+
     DontCheckAlbumOrArtistTime=$(sed -n /^genres_exclude_album_check=/p "${ConfigFile}" | cut -d = -f 2-)
     if [[ "${DontCheckAlbumOrArtistTime,,}" != *"${EligibleGenre,,}"* ]];then
         currenttime=$(TZ=UTC0 printf '%(%s)T\n' '-1')
@@ -630,9 +632,8 @@ function selector_is_eligible() {
         fi
         hightime=$(( "$currenttime"-"$difftime" ))
         hightime2=$(( "$currenttime"-"$difftime2" ))
-        if [[ `cat "$ConfigLogFile2" | awk -F '@@@' -v hightime="$hightime" '$1 > hightime' | grep -i -e "@${EligibleArtist}@" | wc -l` -gt 0 ]];then echo "Artist found in log: ${EligibleArtist}"; return 1;fi
-        if [[ `cat "$ConfigLogFile2" | awk -F '@@@' -v hightime="$hightime2" '$1 > hightime' | grep -i -e "@#${EligibleAlbum}@" | wc -l` -gt 0 ]] ;then echo "Album found in log: ${EligibleAlbum}"; return 1;fi
-        if [[ `cat "$ConfigLogFile2" | grep -i -e "@#${EligibleSongFile}@" | wc -l` -gt 0 ]] ;then echo "Song found in log: ${EligibleAlbum}"; return 1;fi
+        if [[ `cat "$ConfigLogFile2" | awk -F '@@@' -v hightime="$hightime" '$1 > hightime' | grep -iF -e "@${EligibleArtist}@" | wc -l` -gt 0 ]];then echo "Artist found in log: ${EligibleArtist}"; return 1;fi
+        if [[ `cat "$ConfigLogFile2" | awk -F '@@@' -v hightime="$hightime2" -v album="${EligibleAlbum}" '$1 > hightime && substr(tolower($2), length($2) - length(album) - 1) == "@#" tolower(album)' | wc -l` -gt 0 ]] ;then echo "Album found in log: ${EligibleAlbum}"; return 1;fi
     fi
 
     return 0

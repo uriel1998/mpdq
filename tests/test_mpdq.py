@@ -49,7 +49,7 @@ mpc() {
     case "$1" in
         find)
             if [ "$2" == filename ];then
-                echo '3:00§Test Album§Test Artist§Rock'
+                printf '3:00§%s§%s§%s\n' "${CandidateAlbum:-Test Album}" "${CandidateArtist:-Test Artist}" "${CandidateGenre:-Rock}"
             else
                 echo candidate.mp3
             fi
@@ -78,6 +78,32 @@ count_selector_plays Genre:Rock
 [ "$TimesPlayed" == 1 ]
 printf 'Album:Test Album=0\n' > "$InstructionFile"
 : > "$ConfigLogFile"
+if selector_is_eligible Genre:Rock;then exit 1;fi
+''')
+
+    def test_album_and_track_replay_checks(self):
+        self.run_bash(r'''
+now=$(date +%s)
+ALBUM_MINS=30
+CandidateAlbum='Test Album [Live]'
+printf '%s@@@/music/other.mp3@Genre:Rock@Other Artist@#%s\n' "$now" "$CandidateAlbum" > "$ConfigLogFile2"
+if selector_is_eligible Genre:Rock;then exit 1;fi
+CandidateAlbum='Test Album'
+selector_is_eligible Genre:Rock
+CandidateAlbum='Test Album [Live]'
+printf '%s@@@/music/other.mp3@Genre:Rock@Other Artist@#%s\n' "$((now-3600))" "$CandidateAlbum" > "$ConfigLogFile2"
+selector_is_eligible Genre:Rock
+ALBUM_MINS=0
+printf '%s@@@/music/candidate.mp3@Genre:Rock@Test Artist@#Test Album\n' "$now" > "$ConfigLogFile2"
+if selector_is_eligible Genre:Rock;then exit 1;fi
+CandidateGenre=Classical
+if selector_is_eligible Genre:Rock;then exit 1;fi
+printf '%s@@@/music/candidate.mp3.backup@Genre:Rock@Test Artist@#Test Album\n' "$now" > "$ConfigLogFile2"
+selector_is_eligible Genre:Rock
+CandidateGenre=Rock
+ARTIST_MINS=30
+CandidateArtist='Test Artist [Live]'
+printf '%s@@@/music/other.mp3@Genre:Rock@%s@#Other Album\n' "$now" "$CandidateArtist" > "$ConfigLogFile2"
 if selector_is_eligible Genre:Rock;then exit 1;fi
 ''')
 
