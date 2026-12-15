@@ -3,6 +3,27 @@
 This file now summarizes newer history by release and keeps the older
 commit-by-commit notes for pre-`2.0` development.
 
+## 2.4.7 - 2026-12-15
+
+Based on restored BPM matching and queue-selection fixes after `v2.4.6`.
+
+* Restored optional BPM gating with `bpm_range` and per-station
+  `Setting:BPM_RANGE` overrides. Candidates are matched against the last queued
+  track, with a widening range on unsuccessful selection retries.
+* Added local BPM metadata fallback through `ffprobe`, `exiftool`, or `eyeD3`
+  when an MPD sticker is missing, with valid values saved back to MPD's stickers.
+* Fixed host construction when credentials are already included in the host.
+* Preserved the selected selector during zero-weight checks so plays are logged
+  and counted against the correct selector.
+* Fixed album and track replay-log matching, including literal metadata
+  matching and track repeat protection for genres excluded from cooldown checks.
+* Replaced inconsistent PID-file handling with an atomic state-directory lock
+  using `flock`, PID cleanup on exit, and locking during station changes.
+* Fixed missing connection defaults, command-line precedence over station
+  settings, and detection of available metadata readers and `fzf`.
+* Added regression tests for selector counts, replay protection, instance
+  locking, connection defaults, command-line overrides, and tool detection.
+
 ## 2.4.6 - 2026-12-11
 
 Based on follow-up track-selection fixes after `v2.4.5`.
