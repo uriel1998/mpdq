@@ -76,6 +76,9 @@ ALBUM_MINS=""
 ARTIST_MINS=""
 # How long a song can be to be considered for the queue, in minutes
 SONGLENGTH=""
+# Acceptable BPM difference; 0 disables BPM matching
+BPM_RANGE=0
+CurrentSongBpm=""
 # What tool to use to get song length
 MUSICINFO=""
 # Where you're getting instructions from
@@ -209,6 +212,7 @@ function read_variables() {
     if [[ `echo "$config" | ${grep_bin} -c -e "^album_mins="` -gt 0 ]];then ALBUM_MINS=$(echo "$config" | ${grep_bin} -e "^album_mins=" | cut -d = -f 2- );else ALBUM_MINS="15";fi
     if [[ `echo "$config" | ${grep_bin} -c -e "^artist_mins="` -gt 0 ]];then ARTIST_MINS=$(echo "$config" | ${grep_bin} -e "^artist_mins=" | cut -d = -f 2- );else ARTIST_MINS="15";fi
     if [[ `echo "$config" | ${grep_bin} -c -e "^songlength="` -gt 0 ]];then SONGLENGTH=$(echo "$config" | ${grep_bin} -e "^songlength=" | cut -d = -f 2- );else SONGLENGTH="15";fi
+    if [[ `echo "$config" | ${grep_bin} -c -e "^bpm_range="` -gt 0 ]];then BPM_RANGE=$(echo "$config" | ${grep_bin} -e "^bpm_range=" | cut -d = -f 2- );else BPM_RANGE="0";fi
     if [[ `echo "$config" | ${grep_bin} -c -e "^remote="` -gt 0 ]];then REMOTE=$(echo "$config" | ${grep_bin} -e "^remote=" | cut -d = -f 2- );else REMOTE="0";fi
 
     # Determining where/how to assess song length
@@ -236,7 +240,7 @@ function read_variables() {
 
 function set_host_arg() {
     # in case the password is already set in environment
-    if [ -n "$MPD_PASS" ] && [ "$MPD_HOST" != *"@"* ]; then
+    if [ -n "$MPD_PASS" ] && [[ "$MPD_HOST" != *"@"* ]]; then
         host_arg="$MPD_PASS@$MPD_HOST"
     else
         host_arg="$MPD_HOST"
@@ -309,6 +313,11 @@ function load_instruction_settings() {
     lookup_instruction_setting "ARTIST_MINS"
     if [ "${SettingValue}" != "" ];then
         ARTIST_MINS="${SettingValue}"
+    fi
+
+    lookup_instruction_setting "BPM_RANGE"
+    if [ "${SettingValue}" != "" ];then
+        BPM_RANGE="${SettingValue}"
     fi
 }
 
@@ -505,6 +514,38 @@ function resolve_selector_query_value() {
     fi
 }
 
+function get_song_bpm() {
+    SongBpm=$(mpc --host "${host_arg}" --port "${MPD_PORT}" sticker "${1}" list 2>/dev/null | awk -F '=' '
+        $1 == "bpm" {
+            print $2
+            exit
+        }
+    ')
+    ExistingSongBpm="${SongBpm}"
+    if [ "${SongBpm}" == "" ] && [ -f "${MPDBASE}/${1}" ];then
+        case "$MUSICINFO" in
+            ffprobe)
+                SongBpm=$(ffprobe -v error -show_entries format_tags=bpm,TBPM -of default=noprint_wrappers=1:nokey=1 "${MPDBASE}/${1}" 2>/dev/null)
+                ;;
+            exiftool)
+                SongBpm=$(exiftool -s3 -BeatsPerMinute "${MPDBASE}/${1}" 2>/dev/null)
+                ;;
+            eyeD3)
+                SongBpm=$(eyeD3 "${MPDBASE}/${1}" 2>/dev/null | awk -F ': ' 'tolower($1) == "bpm" {print $2; exit}')
+                ;;
+        esac
+    fi
+    SongBpm=$(echo "${SongBpm}" | awk '
+        /^[0-9]+([.][0-9]+)?$/ && $0 + 0 > 0 {
+            printf "%.0f\n", $0
+            exit
+        }
+    ')
+    if [ "${ExistingSongBpm}" == "" ] && [ "${SongBpm}" != "" ];then
+        mpc --host "${host_arg}" --port "${MPD_PORT}" sticker "${1}" set bpm "${SongBpm}" >/dev/null 2>&1 || loud "Unable to save BPM sticker for ${1}"
+    fi
+}
+
 function selector_is_eligible() {
     selector_candidate="${1}"
     EligibleSongFile=""
@@ -552,6 +593,18 @@ function selector_is_eligible() {
     fi
     if [ "$REMOTE" == "0" ] && [ ! -f "${EligibleSongFile}" ];then
         return 1
+    fi
+
+    if [ "${BPM_RANGE}" -gt 0 ] && [ "${CurrentSongBpm}" != "" ];then
+        get_song_bpm "${EligibleSongStem}"
+        if [ "${SongBpm}" != "" ];then
+            lowbpm=$(( CurrentSongBpm - BPM_RANGE ))
+            highbpm=$(( CurrentSongBpm + BPM_RANGE ))
+            if [ "${SongBpm}" -lt "${lowbpm}" ] || [ "${SongBpm}" -gt "${highbpm}" ];then
+                loud "Song outside BPM range ${lowbpm}-${highbpm}; kicking back"
+                return 1
+            fi
+        fi
     fi
 
     if [ "${EligibleGenre}" != "" ] && selector_has_explicit_zero_weight "Genre:${EligibleGenre}";then
@@ -839,15 +892,36 @@ function choose_next_song {
 function need_next_song {
     SongFileToAdd=""
     loud "Using instruction file at ${InstructionFile}"
+    if [[ "${BPM_RANGE}" =~ ^[0-9]+$ ]];then
+        BPM_RANGE=$(( 10#${BPM_RANGE} ))
+    else
+        loud "Invalid BPM range ${BPM_RANGE}; disabling BPM matching"
+        BPM_RANGE=0
+    fi
+    OriginalBPM_RANGE="${BPM_RANGE}"
+    bpm_counter=0
+    CurrentSongBpm=""
+    if [ "${BPM_RANGE}" -gt 0 ];then
+        LastSongStem=$(mpc --host "${host_arg}" --port "${MPD_PORT}" --format "%file%" playlist | tail -n 1)
+        if [ "${LastSongStem}" != "" ];then
+            get_song_bpm "${LastSongStem}"
+            CurrentSongBpm="${SongBpm}"
+        fi
+    fi
     #until it returns a valid match
     while [ -z "$SongFileToAdd" ];do
         choose_next_song
+        if [ "${OriginalBPM_RANGE}" -gt 0 ];then
+            BPM_RANGE=$(( BPM_RANGE + bpm_counter ))
+            bpm_counter=$(( bpm_counter + 1 ))
+        fi
     done
 
 	    SongFileToAdd=${SongFileToAdd#$MPDBASE/}
 	    set_host_arg
 	    `mpc --host "${host_arg}" --port "${MPD_PORT}" add "$SongFileToAdd"`
     #reset match tests
+    BPM_RANGE="${OriginalBPM_RANGE}"
     SongFileToAdd=""
 }
 

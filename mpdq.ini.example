@@ -4,6 +4,8 @@ mpdserver=localhost
 mpdport=6600
 mpdpass=hackme
 songlength=15
+# Maximum BPM difference from the last queued track; 0 disables matching
+bpm_range=0
 queuesize=10
 # in hours
 rotate_time=1

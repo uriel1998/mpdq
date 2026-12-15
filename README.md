@@ -90,6 +90,7 @@ mpdserver=localhost
 mpdport=6600
 mpdpass=
 songlength=15
+bpm_range=0
 queuesize=10
 # in hours
 rotate_time=8
@@ -124,6 +125,17 @@ be shorter than `no_replay_rotate`.
 
 `songlength` is the maximum song length, in minutes, that `mpdq` will consider
 for queueing.
+
+`bpm_range` enables BPM gating when set to a positive whole number, for example
+`bpm_range=10` for tracks within 10 BPM of the last queued track. It defaults to
+`0` (disabled). BPM is read from MPD's `bpm` stickers, which can be populated
+with `bpm_to_stickers.sh`, including when `remote=1`. If the sticker is missing
+and the file is locally accessible, `mpdq` checks its BPM metadata using
+`ffprobe`, `exiftool`, or `eyeD3`, as selected by `musicinfo`, and saves valid BPM
+values back to MPD's stickers. Tracks with missing or invalid BPM are allowed
+through; an empty queue has no BPM restriction.
+The range widens on unsuccessful selection retries and resets for each new
+track. A station instruction file can override it with `Setting:BPM_RANGE=10`.
 
 `genres_exclude_album_check` is a list of genres where the `album_mins` and
 `artist_mins` checks will be *disabled*, for example, if you have a genre with
